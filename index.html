@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тихий набросок</title>
+<style>
+  :root { --bg:#f7f7f7; --text:#333; --muted:#999; --accent:#2eb8ef; --line:#e4e4e4; --surface:#fff; }
+  :root[data-theme="dark"] { --bg:#1c1c1e; --text:#eee; --muted:#888; --accent:#2eb8ef; --line:#333; --surface:#2a2a2c; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; display:flex; flex-direction:column; }
+  header { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:16px 20px; border-bottom:1px solid var(--line); background:var(--surface); }
+  #menuBtn { justify-self:start; }
+  .head-right { display:flex; align-items:center; gap:4px; justify-self:end; }
+  .icon-btn { background:none; border:none; cursor:pointer; color:var(--text); width:36px; height:36px; display:grid; place-items:center; font-size:22px; position:relative; }
+  #savedBtn { width:auto; display:flex; align-items:center; gap:6px; padding:0 6px; }
+  .count { font-size:15px; font-weight:600; color:var(--text); }
+  .logo { font-weight:800; font-size:22px; letter-spacing:-0.5px; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:40px 24px 48px; text-align:center; }
+  #idea { font-size:20px; line-height:1.4; max-width:320px; min-height:90px; transition:font-size .3s ease, opacity .25s ease; user-select:none; -webkit-user-select:none; }
+  #idea.fade { opacity:0; }
+  .save-btn { margin-top:20px; background:none; border:1px solid var(--accent); color:var(--accent); border-radius:20px; padding:8px 20px; font-size:15px; cursor:pointer; }
+  .save-btn.saved { background:var(--accent); color:#fff; }
+  .gen { width:96px; height:96px; border-radius:50%; border:6px solid var(--bg); background:var(--accent); box-shadow:0 6px 18px rgba(46,184,239,.35); cursor:pointer; transition:transform .15s ease; }
+  .gen:active { transform:scale(.94); }
+  .hint { color:var(--muted); font-size:14px; margin-top:14px; cursor:pointer; }
+
+  .panel { position:fixed; inset:0; background:rgba(0,0,0,.25); display:flex; justify-content:flex-start; visibility:hidden; opacity:0; transition:opacity .25s ease, visibility .25s ease; }
+  .panel.open { visibility:visible; opacity:1; }
+  .panel-body { background:var(--surface); width:min(320px,85%); height:100%; padding:20px; overflow-y:auto; transform:translateX(-100%); transition:transform .3s ease; }
+  .panel.open .panel-body { transform:translateX(0); }
+  .panel-body h2 { font-size:16px; margin-bottom:12px; }
+  .drawer-head { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .drawer-head h2 { margin-bottom:0; }
+  .menu-item { display:block; width:100%; text-align:left; padding:12px 0; background:none; border:none; border-bottom:1px solid var(--line); font-size:15px; color:var(--text); cursor:pointer; }
+  .menu-section { font-size:14px; color:var(--muted); margin:24px 0 8px; }
+  .saved-item { padding:12px 0; border-bottom:1px solid var(--line); font-size:15px; line-height:1.4; }
+  .empty { color:var(--muted); font-size:14px; }
+
+  .setting-label { font-size:14px; color:var(--muted); margin:8px 0 10px; }
+  .slider { width:100%; accent-color:var(--accent); margin-bottom:24px; cursor:pointer; }
+  .size-value { color:var(--accent); font-weight:600; }
+  .preview-box { border:1px solid var(--line); border-radius:12px; padding:24px 16px; min-height:120px; display:grid; place-items:center; text-align:center; line-height:1.4; }
+  #preview { transition:font-size .3s ease; }
+  .about-text { font-size:15px; line-height:1.6; color:var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="icon-btn" id="menuBtn" aria-label="Меню">&#9776;</button>
+  <div class="logo">Тихий набросок</div>
+  <div class="head-right">
+    <button class="icon-btn" id="themeBtn" aria-label="Сменить тему">&#9681;</button>
+    <button class="icon-btn" id="savedBtn" aria-label="Сохранённые"><svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 1h14v20l-7-5-7 5z"/></svg><span class="count" id="badge">0</span></button>
+  </div>
+</header>
+
+<main>
+  <div>
+    <div id="idea">Нажми на кнопку, чтобы получить идею</div>
+    <button class="save-btn" id="saveBtn" hidden>Сохранить</button>
+  </div>
+  <div>
+    <button class="gen" id="genBtn" aria-label="Новая идея"></button>
+    <div class="hint" id="hint">Тап по кругу — новая идея</div>
+  </div>
+</main>
+
+<div class="panel" id="menuPanel">
+  <div class="panel-body">
+    <div class="drawer-head">
+      <button class="icon-btn" id="menuClose" aria-label="Закрыть меню">&#9776;</button>
+      <h2>Меню</h2>
+    </div>
+    <button class="menu-item" id="settingsBtn">Настройки</button>
+    <button class="menu-item" id="aboutBtn">О приложении</button>
+    <button class="menu-item" id="menuClear">Очистить сохранённые</button>
+    <button class="menu-item" id="savedMenuBtn">Сохранённые</button>
+  </div>
+</div>
+
+<div class="panel" id="savedPanel">
+  <div class="panel-body">
+    <div class="drawer-head">
+      <button class="icon-btn back-btn" aria-label="Назад в меню">&#8592;</button>
+      <h2>Сохранённые</h2>
+    </div>
+    <div id="savedList"></div>
+  </div>
+</div>
+
+<div class="panel" id="settingsPanel">
+  <div class="panel-body">
+    <div class="drawer-head">
+      <button class="icon-btn back-btn" aria-label="Назад в меню">&#8592;</button>
+      <h2>Настройки</h2>
+    </div>
+    <div class="setting-label">Размер шрифта: <span class="size-value" id="sizeValue">20</span> px</div>
+    <input type="range" class="slider" id="sizeSlider" min="14" max="28" step="1" value="20">
+    <div class="setting-label">Пример</div>
+    <div class="preview-box"><div id="preview">Девушка с растрепанными волосами в тумане</div></div>
+  </div>
+</div>
+
+<div class="panel" id="aboutPanel">
+  <div class="panel-body">
+    <div class="drawer-head">
+      <button class="icon-btn back-btn" aria-label="Назад в меню">&#8592;</button>
+      <h2>О приложении</h2>
+    </div>
+    <div class="about-text">
+      <p>Тихий набросок подсказывает, что нарисовать, когда не знаешь с чего начать.</p>
+      <p><b>Новая идея.</b> Нажми на большой круг внизу или на текст «Тап по кругу». Идея собирается из сюжета и условия, например «Лиса, читающая книгу в лесу, в тумане».</p>
+      <p><b>Сохранение.</b> Понравилась идея? Нажми «Сохранить» под ней. Кнопка сменится на «✓ Сохранено», повторное нажатие уберёт идею из списка.</p>
+      <p><b>Список.</b> Флажок в шапке показывает, сколько идей сохранено, и открывает их список. Тот же список есть в меню.</p>
+      <p><b>Меню.</b> Открывается по кнопке с тремя полосками слева в шапке. Закрыть можно той же кнопкой, нажатием на затемнённую область или стрелкой «←» в любом окне.</p>
+      <p><b>Настройки.</b> Ползунок меняет размер шрифта, пример под ним показывает результат. Размер сразу применяется к идее.</p>
+      <p><b>Тема.</b> Значок полукруга в шапке переключает светлую и тёмную тему.</p>
+      <p><b>Очистить сохранённые.</b> Удаляет весь список одним нажатием. Отменить это нельзя.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const subjects = [
+    "Кот в костюме космонавта", "Город на спине черепахи", "Лиса, читающая книгу в лесу",
+    "Дом, который растёт как дерево", "Старый фонарь на пустой улице", "Рыба, плывущая по небу",
+    "Робот, который собирает цветы", "Океан внутри стеклянной банки", "Дракон, уснувший на башне",
+    "Велосипед с крыльями", "Пингвин в шляпе волшебника", "Девушка с растрепанными волосами",
+    "Медведь, который варит кофе", "Заброшенная станция на Луне", "Слон, танцующий на льду",
+    "Поезд, уходящий в облака", "Сова-библиотекарь", "Маленький домик на спине кита",
+    "Астронавт, сажающий сад", "Кошка, охраняющая звёзды", "Чайка с почтовым конвертом",
+    "Ёж, строящий замок из листьев", "Корабль, плывущий по улице", "Лестница, ведущая в небо",
+    "Ключ от двери, которой нет", "Старик, рисующий море", "Мышь, которая открыла магазин сыра",
+    "Гора с окнами и дверями", "Ракушка, в которой живёт город", "Бабочка-механик",
+    "Крокодил в библиотеке", "Воздушный шар из старых книг", "Мост из радуги над рекой",
+    "Девочка, разговаривающая с деревом", "Волк, играющий на гитаре", "Чемодан, полный снов",
+    "Утка, управляющая самолётом", "Кит, несущий деревню на спине", "Часы без стрелок в лесу",
+    "Коробка, из которой выходит лето", "Лодка на облаке", "Бегемот в оранжерее",
+    "Скрипач на крыше поезда", "Гриб-дом с маленьким садом", "Лось с гирляндой огней",
+    "Велосипедист, катящийся по волнам", "Аквариум на вершине горы", "Фотограф, который ловит дождь",
+    "Пещера с огромным зеркалом", "Тигр, пьющий чай из чашки", "Почтальон на драконе",
+    "Остров, плывущий по небу", "Мальчик, который строит ракету из листьев", "Пёс с зонтом под дождём",
+    "Лифт, поднимающийся к луне"
+  ];
+  const twists = [
+    "в тумане", "ночью при свете луны", "в стиле старой открытки", "с очень крупными деталями",
+    "глазами птицы", "в технике силуэта", "в миниатюре, на ладони", "зимой, в снегопад",
+    "как будто снимок сделан на плёнку", "в виде карты сокровищ", "в разрезе, как в учебнике",
+    "как детский рисунок", "с точки зрения муравья", "в стиле японской гравюры",
+    "в огромном масштабе, на весь лист", "как сон, который забывается", "при закате, очень тихо",
+    "в технике линогравюры", "как иллюстрация к сказке", "в стиле комикса",
+    "как чертёж старого изобретения", "в час, когда все спят", "внутри бутылки",
+    "с видом из окна поезда", "в дождь, с отражениями в лужах", "в стиле плаката 1920-х",
+    "как сцена из немого кино", "в лесу, после грозы", "в виде пазла, где не хватает одной детали",
+    "в технике штриховки", "как будто нарисовано за одну минуту", "со взглядом снизу вверх",
+    "в мире, где нет людей", "в виде коллажа из старых газет", "как мультфильм, застывший на кадре",
+    "в стиле средневековой миниатюры", "на обратной стороне листа", "в виде пунктирного наброска",
+    "сверху, как на плане города", "с длинной выдержкой, размыто", "в технике точек",
+    "как письмо, которое так и не отправили", "в виде театральной сцены", "с одним предметом на переднем плане"
+  ];
+
+  const ideaEl = document.getElementById("idea");
+  const saveBtn = document.getElementById("saveBtn");
+  const badge = document.getElementById("badge");
+  const savedList = document.getElementById("savedList");
+  const previewEl = document.getElementById("preview");
+  const sizeSlider = document.getElementById("sizeSlider");
+  const sizeValue = document.getElementById("sizeValue");
+  let current = "";
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem("tihiy-nabrosok-saved")) || []; } catch (e) { saved = []; }
+
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  function updateSaveBtn() {
+    const isSaved = saved.includes(current);
+    saveBtn.hidden = !current;
+    saveBtn.textContent = isSaved ? "✓ Сохранено" : "Сохранить";
+    saveBtn.classList.toggle("saved", isSaved);
+  }
+
+  function newIdea() {
+    ideaEl.classList.add("fade");
+    setTimeout(() => {
+      current = pick(subjects) + " " + pick(twists);
+      ideaEl.textContent = current;
+      ideaEl.classList.remove("fade");
+      updateSaveBtn();
+    }, 200);
+  }
+
+  function fillList(el) {
+    el.innerHTML = "";
+    if (!saved.length) {
+      el.innerHTML = '<div class="empty">Пока пусто. Нажми «Сохранить» под идеей, чтобы добавить её сюда.</div>';
+      return;
+    }
+    saved.forEach(text => {
+      const div = document.createElement("div");
+      div.className = "saved-item";
+      div.textContent = text;
+      el.appendChild(div);
+    });
+  }
+
+  function renderSaved() {
+    badge.textContent = saved.length;
+    try { localStorage.setItem("tihiy-nabrosok-saved", JSON.stringify(saved)); } catch (e) {}
+    fillList(savedList);
+  }
+
+  function toggleSave() {
+    if (!current) return;
+    const i = saved.indexOf(current);
+    if (i === -1) saved.push(current);
+    else saved.splice(i, 1);
+    renderSaved();
+    updateSaveBtn();
+  }
+
+  function openPanel(id) {
+    document.getElementById(id).classList.add("open");
+  }
+  function closePanel(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+  function switchPanel(fromId, toId) {
+    closePanel(fromId);
+    openPanel(toId);
+  }
+
+  saveBtn.addEventListener("click", toggleSave);
+  document.getElementById("genBtn").addEventListener("click", newIdea);
+  document.getElementById("hint").addEventListener("click", newIdea);
+
+  document.getElementById("savedBtn").addEventListener("click", () => {
+    renderSaved();
+    openPanel("savedPanel");
+  });
+  document.getElementById("menuBtn").addEventListener("click", () => {
+    renderSaved();
+    openPanel("menuPanel");
+  });
+  document.getElementById("menuClose").addEventListener("click", () => closePanel("menuPanel"));
+
+  document.getElementById("settingsBtn").addEventListener("click", () => switchPanel("menuPanel", "settingsPanel"));
+  document.getElementById("aboutBtn").addEventListener("click", () => switchPanel("menuPanel", "aboutPanel"));
+
+  document.getElementById("savedMenuBtn").addEventListener("click", () => {
+    renderSaved();
+    switchPanel("menuPanel", "savedPanel");
+  });
+
+  document.getElementById("menuClear").addEventListener("click", () => {
+    saved = [];
+    renderSaved();
+    updateSaveBtn();
+  });
+
+  ["savedPanel", "settingsPanel", "aboutPanel"].forEach(id => {
+    document.querySelector("#" + id + " .back-btn").addEventListener("click", () => switchPanel(id, "menuPanel"));
+  });
+
+  document.querySelectorAll(".panel").forEach(p => {
+    p.addEventListener("click", e => { if (e.target === p) p.classList.remove("open"); });
+  });
+
+  function applySize(px) {
+    ideaEl.style.fontSize = px + "px";
+    previewEl.style.fontSize = px + "px";
+    sizeValue.textContent = px;
+  }
+  sizeSlider.addEventListener("input", () => applySize(sizeSlider.value));
+  applySize(sizeSlider.value);
+
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+  });
+
+  renderSaved();
+</script>
+</body>
+</html>
